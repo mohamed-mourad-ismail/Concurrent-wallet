@@ -1,0 +1,43 @@
+1 - tables and relations:
+Users - cards (one to many)
+Users - payments (one to many)
+
+2 - migrations:
+first: Users:-
+id
+name
+email
+passowrd
+
+second: Cards:-
+id
+user_id -> from Users
+last_four
+token
+exp_month
+exp_year
+
+third: payments:
+id
+amount
+status [pending, failed, successful, refunded]
+transaction_id
+idempotency_key
+user_id -> from users
+card_id -> from cards
+
+3 - controllers:
+user controller : register, login, log out
+card controller : add card, all cards (for user), show card, modify card, remove card
+payment controller: aside from the usual crud,the new thing that the project is actually made for ,user has to have a card, and has to have the needed funds for the transaction -mock PaymentGateway-, amount has to be more than zero.
+
+4 - routes and middlewares:
+user routes and middleware -> using sanctum
+cards routes -> Auth middleware using sanctum
+payment routes -> the new things
+
+5 - requests for users, cards and payments.
+
+6 - resource for payments as sanctum handles users and the cards are not worth the trouble.
+
+7 - testing.
