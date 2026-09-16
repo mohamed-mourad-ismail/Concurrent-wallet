@@ -1,58 +1,88 @@
-<p align="center"><a href="https://laravel.com" target="_blank"><img src="https://raw.githubusercontent.com/laravel/art/master/logo-lockup/5%20SVG/2%20CMYK/1%20Full%20Color/laravel-logolockup-cmyk-red.svg" width="400" alt="Laravel Logo"></a></p>
+# Laravel Headless Stripe API
 
-<p align="center">
-<a href="https://github.com/laravel/framework/actions"><img src="https://github.com/laravel/framework/workflows/tests/badge.svg" alt="Build Status"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/dt/laravel/framework" alt="Total Downloads"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/v/laravel/framework" alt="Latest Stable Version"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/l/laravel/framework" alt="License"></a>
-</p>
+A robust, headless REST API for processing payments, built from scratch in Laravel. This project bypasses high-level SDKs to focus on backend resiliency, request idempotency, and direct gateway integration using standard HTTP clients.
 
-## About Laravel
+## 🚀 Architectural Highlights
 
-Laravel is a web application framework with expressive, elegant syntax. We believe development must be an enjoyable and creative experience to be truly fulfilling. Laravel takes the pain out of development by easing common tasks used in many web projects, such as:
+* **Idempotency & Race Condition Prevention:** Utilizes a custom middleware with Laravel's atomic cache locks (`Cache::lock`) to intercept duplicate network requests and prevent accidental double-charges in milliseconds.
+* **State-First Ledger:** Protects against network drops by locking transaction states as `pending` in the database *before* making the external HTTP call, ensuring a perfect paper trail.
+* **Action-Based REST:** Uses action-specific endpoints (e.g., `POST /api/payments/{id}/refund`) to manage financial mutations, mimicking how enterprise gateways structure their own systems for immutability.
+* **Direct Gateway Integration:** Handles raw URL-encoded payloads and JSON responses directly via Laravel's native HTTP facade.
 
-- [Simple, fast routing engine](https://laravel.com/docs/routing).
-- [Powerful dependency injection container](https://laravel.com/docs/container).
-- Multiple back-ends for [session](https://laravel.com/docs/session) and [cache](https://laravel.com/docs/cache) storage.
-- Expressive, intuitive [database ORM](https://laravel.com/docs/eloquent).
-- Database agnostic [schema migrations](https://laravel.com/docs/migrations).
-- [Robust background job processing](https://laravel.com/docs/queues).
-- [Real-time event broadcasting](https://laravel.com/docs/broadcasting).
+## 📋 Prerequisites
 
-Laravel is accessible, powerful, and provides tools required for large, robust applications.
+* PHP 8.2+
+* Composer
+* A relational database (MySQL, PostgreSQL, or SQLite)
+* A [Stripe account](https://dashboard.stripe.com/register) (Test Mode)
 
-## Learning Laravel
+## 🛠️ Installation & Setup
 
-Laravel has the most extensive and thorough [documentation](https://laravel.com/docs) and video tutorial library of all modern web application frameworks, making it a breeze to get started with the framework.
+1. **Clone the repository:**
+   ```bash
+   git clone <your-repo-url>
+   cd <your-repo-folder>
+   ```
 
-In addition, [Laracasts](https://laracasts.com) contains thousands of video tutorials on a range of topics including Laravel, modern PHP, unit testing, and JavaScript. Boost your skills by digging into our comprehensive video library.
+2. **Install Composer dependencies:**
+   ```bash
+   composer install
+   ```
 
-You can also watch bite-sized lessons with real-world projects on [Laravel Learn](https://laravel.com/learn), where you will be guided through building a Laravel application from scratch while learning PHP fundamentals.
+3. **Set up your environment variables:**
+   ```bash
+   cp .env.example .env
+   php artisan key:generate
+   ```
 
-## Agentic Development
+4. **Configure your Database:**
+   Open your `.env` file and set your database connection details (`DB_CONNECTION`, `DB_DATABASE`, etc.).
 
-Laravel's predictable structure and conventions make it ideal for AI coding agents like Claude Code, Cursor, and GitHub Copilot. Install [Laravel Boost](https://laravel.com/docs/ai) to supercharge your AI workflow:
+5. **Run the database migrations:**
+   ```bash
+   php artisan migrate
+   ```
 
-```bash
-composer require laravel/boost --dev
+## 💳 Stripe Configuration
 
-php artisan boost:install
+This application requires your Stripe **Secret Key** (Test Mode). 
+
+1. Go to your Stripe Dashboard -> Developers -> API Keys.
+2. Reveal and copy your Secret Key (`sk_test_...`).
+3. Add it to the bottom of your `.env` file:
+   ```env
+   STRIPE_SECRET=sk_test_your_secret_key_here
+   ```
+
+*Note: The application maps this securely via `config/services.php`.*
+
+## 🔌 API Endpoints Overview
+
+You can test these endpoints using an API client like Bruno or Postman. Remember to include the `Accept: application/json` and `Authorization: Bearer {token}` headers.
+
+### 1. Save a Card
+**`POST /api/cards`**
+Requires a Stripe token generated by the frontend.
+```json
+{
+  "token": "tok_visa",
+  "last_four": "4242",
+  "exp_month": 12,
+  "exp_year": 2028
+}
 ```
 
-Boost provides your agent 15+ tools and skills that help agents build Laravel applications while following best practices.
+### 2. Process a Payment
+**`POST /api/payments`**
+*Requires Custom Header:* `Idempotency-Key: <unique-string>`
+```json
+{
+  "card_id": 1,
+  "amount": 5000 
+}
+```
+*(Amount is in cents. 5000 = $50.00)*
 
-## Contributing
-
-Thank you for considering contributing to the Laravel framework! The contribution guide can be found in the [Laravel documentation](https://laravel.com/docs/contributions).
-
-## Code of Conduct
-
-In order to ensure that the Laravel community is welcoming to all, please review and abide by the [Code of Conduct](https://laravel.com/docs/contributions#code-of-conduct).
-
-## Security Vulnerabilities
-
-If you discover a security vulnerability within Laravel, please send an e-mail to Taylor Otwell via [taylor@laravel.com](mailto:taylor@laravel.com). All security vulnerabilities will be promptly addressed.
-
-## License
-
-The Laravel framework is open-sourced software licensed under the [MIT license](https://opensource.org/licenses/MIT).
+### 3. Refund a Payment
+**`POST /api/payments/{id}/refund`**
+Refunds a successful transaction and updates the ledger. No body required for a full refund.
