@@ -6,7 +6,6 @@ use App\Models\User;
 use Illuminate\Cache\Events\CacheMissed;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\{Http, Cache};
-use Illuminate\Http\Client\ConnectionException;
 beforeEach(function () {
     Cache::flush();
     Http::preventStrayRequests();
