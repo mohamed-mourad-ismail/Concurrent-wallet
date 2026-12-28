@@ -17,7 +17,8 @@ return new class extends Migration
             $table->enum('status',['pending','failed','successful','refunded'])->default('pending');
             $table->timestamps();
             $table->string('transaction_id')->unique()->nullable();
-            $table->string('idempotency_key')->unique()->nullable();
+            $table->string('idempotency_key');
+            $table->unique(['user_id', 'idempotency_key']);
             $table->foreignId('user_id')->constrained()->onDelete('cascade')->onUpdate("cascade");
             $table->foreignId('card_id')->constrained()->onDelete('cascade')->onUpdate("cascade");
 

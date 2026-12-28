@@ -6,6 +6,7 @@ use App\Http\Requests\StorePaymentRequest;
 use App\Http\Resources\PaymentResource;
 use App\Models\Card;
 use App\Models\Payment;
+use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Http;
 
@@ -23,20 +24,29 @@ class PaymentController extends Controller
         $payment = Payment::create([
             'amount' => $validated['amount'],
             'status' => 'pending',
-            'transaction_id' => '',
+            'transaction_id' => null,
             'idempotency_key' => $idempotency_key,
             'user_id' => auth()->id(),
             'card_id' => $validated['card_id'],
         ]);
-
-        $response = Http::withToken(config('services.stripe.secret'))->withHeaders([
-            'idempotency_key' => $request->header('Idempotency-Key'),
-        ])->asForm()->post('https://api.stripe.com/v1/charges', [
-            'amount' => $request->amount,
-            'currency' => 'usd',
-            'source' => $card->token,
+        try{
+            $response = Http::withToken(config('services.stripe.secret'))->withHeaders([
+                'Idempotency-key' => $request->header('Idempotency-Key'),
+            ])->asForm()->post('https://api.stripe.com/v1/charges', [
+                'amount' => $request->amount,
+                'currency' => 'usd',
+                'source' => $card->token,
+                ]);
+        } catch(ConnectionException){
+            $payment->update([
+                'status' => 'failed'
             ]);
 
+        return response()->json([
+            'message' => 'Payment failed',
+            'payment' => new PaymentResource($payment),
+        ], 402);
+    }
         if ($response->successful()) {
 
             $payment->update([
@@ -47,7 +57,7 @@ class PaymentController extends Controller
             return response()->json([
                 'message' => 'Payment successful',
                 'payment' => new PaymentResource($payment),
-            ], 200);
+            ], 201);
 
         }else{
             $payment->update([

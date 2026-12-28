@@ -2,10 +2,14 @@
 
 namespace App\Models;
 
+use Database\Factories\CardFactory;
+use Illuminate\Database\Eloquent\Attributes\UseFactory;
+use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
-
+#[UseFactory(CardFactory::class)]
 class Card extends Model
 {
+    use HasFactory;
     protected $fillable = [
         'last_four',
         'token',
@@ -19,6 +23,6 @@ class Card extends Model
     }
 
     public function payment(){
-        return $this->belongsTo(Payment::class);
+        return $this->hasMany(Payment::class);
     }
 }
